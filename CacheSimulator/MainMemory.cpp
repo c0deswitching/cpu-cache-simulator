@@ -17,12 +17,22 @@ MainMemory::~MainMemory() {
 }
 
 void MainMemory::Read(uint32_t startAddress, uint8_t size, uint8_t* destination) {
+	std::string message = std::format(
+		"Reading from main memory (address: 0x{:x})", startAddress);
+
+	std::cout << message << std::endl;
+
 	// read the requested amomunt of memory and copy to destination
 	std::memcpy(destination, &memory.get()->at(startAddress), size);
 
 }
 
 void MainMemory::Write(uint32_t startAddress, uint8_t size, uint8_t* source) {
+	std::string message = std::format(
+		"Writing to main memory (address: 0x{:x})", startAddress);
+
+	std::cout << message << std::endl;
+
 	// copy the requested amount of memory from the source to main memory
 	std::memcpy(&memory.get()->at(startAddress), source, size);
 }
