@@ -1,0 +1,77 @@
+#include "Processor.h"
+#include <iostream>
+#include <format>
+#include <string>
+
+MemorySystem::MemorySystem()
+{
+    cache.Initialize(&mainMemory);
+}
+
+MemorySystem::~MemorySystem()
+{
+}
+
+uint32_t MemorySystem::Read(uint32_t address)
+{
+    return cache.Read(address);
+}
+
+void MemorySystem::Write(uint32_t address, uint32_t data)
+{
+    return cache.Write(address, data);
+}
+
+void MemorySystem::PrintMainMemory()
+{
+    mainMemory.Print();
+}
+
+int main() {
+    MemorySystem memory;
+
+    // Print a slice of the main memory
+    memory.PrintMainMemory();
+
+    // Expected: read from main memory at address 0x00 (64 bytes) the value 0x00
+    uint32_t data1 = memory.Read(0x20);
+    std::cout << std::format("Value: 0x{:x}", data1) << std::endl;
+
+    // Expected: read from cache address 0x20 the value 0x00
+    data1 = memory.Read(0x20);
+    std::cout << std::format("Value: 0x{:x}", data1) << std::endl;
+
+    // Expected: write to both cache and main memory (write-through) the value 0x6139 at address 0x20
+    memory.Write(0x20, 0x6139);
+
+    // Expected: read from cache the value 0x6139 at address 0x20
+    uint32_t data2 = memory.Read(0x20);
+    std::cout << std::format("Value: 0x{:x}", data2) << std::endl;
+
+    // Expected: write to both cache and main memory
+    memory.Write(0x10, 0x12345678);
+    memory.Write(0x10, 0x77777777);
+    memory.Write(0x10, 0x52690723);
+
+    // Expected: read from cache at address 0x10 the value 0x52690723
+    uint32_t data3 = memory.Read(0x10);
+    std::cout << std::format("Value: 0x{:x}", data3) << std::endl;
+
+
+    // Thrashing
+    for (uint8_t i = 0; i < 4; i++)
+    {
+        // Expected: first loop reads from main memory and updates cache
+        // Second loop reads from cache only
+        memory.Read(0x0040);
+        memory.Read(0x1040);
+        memory.Read(0x2040);
+        memory.Read(0x3040);
+        memory.Read(0x4040); // causes an eviction and a cache miss
+    }
+
+    memory.PrintMainMemory();
+
+    system("PAUSE");
+    return 0;
+}
