@@ -31,6 +31,24 @@ struct AddressParts {
 	}
 };
 
+
+
+struct CacheStatistics
+{
+	uint32_t cacheAccesses = 0;
+	uint32_t cacheHits = 0;
+
+	float GetHitRate() const
+	{
+		if (cacheAccesses == 0)
+			return 0.0f;
+
+		return static_cast<float>(cacheHits) / cacheAccesses;
+	}
+};
+
+
+
 class CacheSet {
 public:
 	CacheSet();
@@ -51,7 +69,11 @@ public:
 	uint32_t Read(uint32_t address);
 	void Write(uint32_t address, uint32_t data);
 
+	CacheStatistics GetStatistics() const;
+	void ResetStatistics();
+
 private:
 	std::array<CacheSet, CACHE_SETS> sets;  // array of cache sets
 	MainMemory* mainMemory;                 // link to main memory
+	CacheStatistics statistics;
 };

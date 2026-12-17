@@ -27,9 +27,60 @@ void MemorySystem::PrintMainMemory()
     mainMemory.Print();
 }
 
+CacheStatistics MemorySystem::GetCacheStatistics() const {
+    return cache.GetStatistics();
+}
+
+void MemorySystem::ResetCacheStatistics() {
+    cache.ResetStatistics();
+}
+
 int main() {
     MemorySystem memory;
 
+    // Random write (initially fill memory)
+    for (uint32_t writeCommand = 0; writeCommand < 128; writeCommand++)
+    {
+        // Write a random value to a random address (up to 0x4000)
+        memory.Write(rand() % 0x4000, rand() % 0xFFFFFFFF);
+    }
+
+    // Sequential read cycles
+    // Expected: first cycle with lower hit rate. Following cycles with higher hit rate
+    for (uint8_t cycle = 0; cycle < 4; cycle++)
+    {
+        memory.ResetCacheStatistics();
+
+        // Sequential read
+        for (uint32_t readCommand = 0; readCommand < 128; readCommand++)
+        {
+            memory.Read(readCommand * 4);
+        }
+
+        std::cout << std::format("Cache hit rate: {}% (sequential read {})",
+            memory.GetCacheStatistics().GetHitRate() * 100, cycle) << std::endl;
+    }
+
+
+    // Random read cycles
+    // Expected: cache hit rate increases with each cycle
+    for (uint8_t cycle = 0; cycle < 4; cycle++)
+    {
+        memory.ResetCacheStatistics();
+
+        for (uint32_t readCommand = 0; readCommand < 128; readCommand++)
+        {
+            uint32_t address = 0x1000 + (rand() % (0x2000 / 4)) * 4;
+            memory.Read(address);
+        }
+
+        std::cout << std::format("Cache hit rate: {}% (random read {})",
+            memory.GetCacheStatistics().GetHitRate() * 100, cycle) << std::endl;
+    }
+
+
+
+    /*
     // Print a slice of the main memory
     memory.PrintMainMemory();
 
@@ -69,9 +120,11 @@ int main() {
         memory.Read(0x3040);
         memory.Read(0x4040); // causes an eviction and a cache miss
     }
+    */
 
     memory.PrintMainMemory();
 
     system("PAUSE");
     return 0;
 }
+
