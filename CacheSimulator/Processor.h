@@ -11,6 +11,9 @@ public:
 	void Write(uint32_t address, uint32_t data);
 	void PrintMainMemory();
 
+	CacheStatistics GetCacheStatistics() const;
+	void ResetCacheStatistics();
+
 private:
 	MainMemory mainMemory;
 	Cache cache;

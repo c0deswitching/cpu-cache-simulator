@@ -50,6 +50,9 @@ uint32_t Cache::Read(uint32_t address) {
     // Find the requested cache line
     CacheLine* line = sets[addressParts.setIndex].Find(addressParts.tag);
 
+    // Update cache statistics (cache accesses)
+    statistics.cacheAccesses += 1;
+
     if (line) // Cache hit
     {
         std::string message = std::format(
@@ -57,6 +60,9 @@ uint32_t Cache::Read(uint32_t address) {
             address, addressParts.setIndex, addressParts.tag);
 
         std::cout << message << std::endl;
+
+        // Update cache statistics (cache hits)
+        statistics.cacheHits += 1;
 
         // Reinterpret the memory as a 32-bit integer
         return *reinterpret_cast<uint32_t*>(&line->data[addressParts.byteOffset]);
@@ -88,6 +94,9 @@ void Cache::Write(uint32_t address, uint32_t data) {
     // Find the requested line in the cache
     CacheLine* line = sets[addressParts.setIndex].Find(addressParts.tag);
 
+    // Update cache statistics (cache accesses)
+    statistics.cacheAccesses += 1;
+
     if (line) // Cache hit
     {
         std::string message = std::format(
@@ -96,10 +105,23 @@ void Cache::Write(uint32_t address, uint32_t data) {
 
         std::cout << message << std::endl;
 
+        // Update cache statistics (cache hits)
+        statistics.cacheHits += 1;
+
         // Reinterpret the cache memory as a 32-bit integer and write the data
         *reinterpret_cast<uint32_t*>(&line->data[addressParts.byteOffset]) = data;
     }
 
     // Write-through cache (immediately write modified data to main memory)
     mainMemory->Write(address, sizeof(uint32_t), reinterpret_cast<uint8_t*>(&data));
+}
+
+CacheStatistics Cache::GetStatistics() const {
+    return statistics;
+}
+
+void Cache::ResetStatistics() {
+    // Reset all cache statistics
+    statistics.cacheAccesses = 0;
+    statistics.cacheHits = 0;
 }
