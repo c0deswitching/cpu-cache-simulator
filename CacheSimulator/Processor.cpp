@@ -38,6 +38,24 @@ void MemorySystem::ResetCacheStatistics() {
 int main() {
     MemorySystem memory;
 
+    try
+    {
+        memory.Write(60, 12345);
+        std::cout << "Valid write succeeded!" << std::endl;
+
+        uint32_t value = memory.Read(60);
+        std::cout << "Read value: " << value << std::endl;
+
+        // This should fail because it crosses a cache line.
+        memory.Read(62);
+    }
+    catch (const std::out_of_range& error)
+    {
+        std::cout << "Caught expected error: "
+            << error.what() << std::endl;
+    }
+
+    /*
     // Random write (initially fill memory)
     for (uint32_t writeCommand = 0; writeCommand < 128; writeCommand++)
     {
@@ -80,7 +98,7 @@ int main() {
 
 
 
-    /*
+    
     // Print a slice of the main memory
     memory.PrintMainMemory();
 
@@ -122,7 +140,7 @@ int main() {
     }
     */
 
-    memory.PrintMainMemory();
+    // memory.PrintMainMemory();
 
     system("PAUSE");
     return 0;

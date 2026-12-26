@@ -74,6 +74,6 @@ public:
 
 private:
 	std::array<CacheSet, CACHE_SETS> sets;  // array of cache sets
-	MainMemory* mainMemory;                 // link to main memory
+	MainMemory* mainMemory = nullptr;                 // link to main memory
 	CacheStatistics statistics;
 };
