@@ -2,6 +2,36 @@
 #include <string>
 #include <iostream>
 #include <format>
+#include <cstdint>
+#include <stdexcept>
+#include <cstring>
+
+namespace
+{
+    void ValidateCacheAccess(uint32_t address)
+    {
+        constexpr uint32_t accessSize = sizeof(uint32_t);
+
+        // Verify the entire access fits in main memory.
+        if (address > MAIN_MEMORY_SIZE - accessSize)
+        {
+            throw std::out_of_range(
+                "Memory access exceeds main memory bounds"
+            );
+        }
+
+        // Verify the access stays within one cache line.
+        uint32_t byteOffset = address % CACHE_LINE_SIZE;
+
+        if (byteOffset > CACHE_LINE_SIZE - accessSize)
+        {
+            throw std::out_of_range(
+                "Memory access crosses a cache line boundary"
+            );
+        }
+    }
+}
+
 
 CacheSet::CacheSet(){
 	// set the number of cache ways in the replacement algorithm
@@ -45,6 +75,14 @@ void Cache::Initialize(MainMemory* memory) {
 }
 
 uint32_t Cache::Read(uint32_t address) {
+
+    if (mainMemory == nullptr)
+    {
+        throw std::runtime_error("Cache is not initialized");
+    }
+
+    ValidateCacheAccess(address);
+
     AddressParts addressParts(address);
 
     // Find the requested cache line
@@ -64,8 +102,17 @@ uint32_t Cache::Read(uint32_t address) {
         // Update cache statistics (cache hits)
         statistics.cacheHits += 1;
 
-        // Reinterpret the memory as a 32-bit integer
-        return *reinterpret_cast<uint32_t*>(&line->data[addressParts.byteOffset]);
+
+        uint32_t value = 0;
+
+        std::memcpy(
+            &value,
+            &line->data[addressParts.byteOffset],
+            sizeof(uint32_t)
+        );
+
+        return value;
+
     }
     else // Cache miss
     {
@@ -81,14 +128,30 @@ uint32_t Cache::Read(uint32_t address) {
         // Replace the cache line in the set
         CacheLine* newLine = sets[addressParts.setIndex].Replace(addressParts.tag, buffer.data());
 
-        // Reinterpret the memory as a 32-bit integer and return it
-        return *reinterpret_cast<uint32_t*>(&newLine->data[addressParts.byteOffset]);
+        uint32_t value = 0;
+
+        std::memcpy(
+            &value,
+            &newLine->data[addressParts.byteOffset],
+            sizeof(uint32_t)
+        );
+
+        return value;
+
     }
 
     return 0;
 }
 
 void Cache::Write(uint32_t address, uint32_t data) {
+
+    if (mainMemory == nullptr)
+    {
+        throw std::runtime_error("Cache is not initialized");
+    }
+
+    ValidateCacheAccess(address);
+
     AddressParts addressParts(address);
 
     // Find the requested line in the cache
@@ -108,8 +171,12 @@ void Cache::Write(uint32_t address, uint32_t data) {
         // Update cache statistics (cache hits)
         statistics.cacheHits += 1;
 
-        // Reinterpret the cache memory as a 32-bit integer and write the data
-        *reinterpret_cast<uint32_t*>(&line->data[addressParts.byteOffset]) = data;
+        std::memcpy(
+            &line->data[addressParts.byteOffset],
+            &data,
+            sizeof(uint32_t)
+        );
+
     }
 
     // Write-through cache (immediately write modified data to main memory)

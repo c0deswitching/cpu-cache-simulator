@@ -3,6 +3,23 @@
 #include <iostream>
 #include <format>
 #include <string>
+#include <cstdint>
+#include <stdexcept>
+#include <cstring>
+
+namespace
+{
+	void ValidateMemoryRange(uint32_t startAddress, uint32_t size)
+	{
+		if (size > MAIN_MEMORY_SIZE ||
+			startAddress > MAIN_MEMORY_SIZE - size)
+		{
+			throw std::out_of_range(
+				"Main memory access is out of bounds"
+			);
+		}
+	}
+}
 
 MainMemory::MainMemory() {
 	// allocate memory region
@@ -17,6 +34,9 @@ MainMemory::~MainMemory() {
 }
 
 void MainMemory::Read(uint32_t startAddress, uint8_t size, uint8_t* destination) {
+
+	ValidateMemoryRange(startAddress, size);
+
 	std::string message = std::format(
 		"Reading from main memory (address: 0x{:x})", startAddress);
 
@@ -28,6 +48,9 @@ void MainMemory::Read(uint32_t startAddress, uint8_t size, uint8_t* destination)
 }
 
 void MainMemory::Write(uint32_t startAddress, uint8_t size, uint8_t* source) {
+
+	ValidateMemoryRange(startAddress, size);
+
 	std::string message = std::format(
 		"Writing to main memory (address: 0x{:x})", startAddress);
 
