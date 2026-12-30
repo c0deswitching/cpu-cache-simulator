@@ -36,6 +36,12 @@ namespace
 CacheSet::CacheSet(){
 	// set the number of cache ways in the replacement algorithm
 	replacement.SetWays(CACHE_WAYS);
+    lruReplacement.SetWays(CACHE_WAYS);
+}
+
+void CacheSet::SetPolicy(ReplacementPolicy policy)
+{
+    activePolicy = policy;
 }
 
 CacheSet::~CacheSet() {
@@ -48,6 +54,11 @@ CacheLine* CacheSet::Find(uint32_t tag) {
     {
         if (lines[way].valid && lines[way].tag == tag)
         {
+            if (activePolicy == ReplacementPolicy::LRU)
+            {
+                lruReplacement.RecordAccess(way);
+            }
+
             return &lines[way];
         }
     }
@@ -56,23 +67,63 @@ CacheLine* CacheSet::Find(uint32_t tag) {
 	return nullptr;
 }
 
-CacheLine* CacheSet::Replace(uint32_t tag, uint8_t* sourceData) {
-    // choose a victim line to replace
-    uint8_t victim = replacement.GetVictim();
+CacheLine* CacheSet::Replace(uint32_t tag, uint8_t* sourceData)
+{
+    uint8_t victim = 0;
+    bool foundEmpty = false;
 
-    // set new cache line attributes
+    // First, look for an unused cache way.
+    for (uint8_t way = 0; way < CACHE_WAYS; way++)
+    {
+        if (!lines[way].valid)
+        {
+            victim = way;
+            foundEmpty = true;
+            break;
+        }
+    }
+
+    if (!foundEmpty)
+    {
+        if (activePolicy == ReplacementPolicy::LRU)
+        {
+            victim = lruReplacement.GetVictim();
+        }
+        else
+        {
+            victim = replacement.GetVictim();
+        }
+    }
+
+    // Populate the selected cache line.
     lines[victim].valid = true;
     lines[victim].tag = tag;
 
-    // copy 64 byte data from main memory to cache
-    std::memcpy(lines[victim].data.data(), sourceData, CACHE_LINE_SIZE);
+    std::memcpy(
+        lines[victim].data.data(),
+        sourceData,
+        CACHE_LINE_SIZE
+    );
+
+    if (activePolicy == ReplacementPolicy::LRU)
+    {
+        lruReplacement.RecordAccess(victim);
+    }
 
     return &lines[victim];
 }
 
-void Cache::Initialize(MainMemory* memory) {
+void Cache::Initialize(MainMemory* memory, ReplacementPolicy policy)
+{
     mainMemory = memory;
+
+    // Apply the selected policy to every cache set.
+    for (CacheSet& set : sets)
+    {
+        set.SetPolicy(policy);
+    }
 }
+
 
 uint32_t Cache::Read(uint32_t address) {
 

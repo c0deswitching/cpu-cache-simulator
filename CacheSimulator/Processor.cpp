@@ -2,6 +2,10 @@
 #include <iostream>
 #include <format>
 #include <string>
+#include <vector>
+#include <cstdint>
+#include <random>
+#include <cstdlib>
 
 MemorySystem::MemorySystem()
 {
@@ -35,7 +39,165 @@ void MemorySystem::ResetCacheStatistics() {
     cache.ResetStatistics();
 }
 
-int main() {
+void ComparePolicies(const std::string& workloadName, const std::vector<uint32_t>& addresses)
+{
+    // Both policies use the same underlying RAM.
+    MainMemory ram;
+
+    // Random replacement
+    std::srand(42);
+
+    Cache randomCache;
+    randomCache.Initialize(&ram, ReplacementPolicy::Random);
+
+    for (uint32_t address : addresses)
+    {
+        randomCache.Read(address);
+    }
+
+    CacheStatistics randomStats = randomCache.GetStatistics();
+
+    // LRU replacement
+    Cache lruCache;
+    lruCache.Initialize(&ram, ReplacementPolicy::LRU);
+
+    for (uint32_t address : addresses)
+    {
+        lruCache.Read(address);
+    }
+
+    CacheStatistics lruStats = lruCache.GetStatistics();
+
+    // Display results
+    std::cout << "\n===== " << workloadName << " =====\n";
+
+    std::cout << "Total accesses: "
+        << addresses.size() << '\n';
+
+    std::cout << "Random hit rate: "
+        << randomStats.GetHitRate() * 100 << "%\n";
+
+    std::cout << "LRU hit rate: "
+        << lruStats.GetHitRate() * 100 << "%\n";
+}
+void CompareRandomSeeds(const std::vector<uint32_t>& addresses)
+{
+    constexpr uint32_t numberOfSeeds = 10;
+    double totalRandomHitRate = 0.0;
+
+    MainMemory ram;
+
+    std::cout << "\n===== RANDOM REPLACEMENT: MULTIPLE SEEDS =====\n";
+
+    for (uint32_t i = 0; i < numberOfSeeds; i++)
+    {
+        // Set a different, reproducible seed.
+        unsigned int seed = 100 + i;
+        std::srand(seed);
+
+        // Create a fresh cache for each experiment.
+        Cache randomCache;
+        randomCache.Initialize(&ram, ReplacementPolicy::Random);
+
+        // Use the exact same addresses for every seed.
+        for (uint32_t address : addresses)
+        {
+            randomCache.Read(address);
+        }
+
+        CacheStatistics stats = randomCache.GetStatistics();
+
+        double hitRate = stats.GetHitRate() * 100.0;
+
+        totalRandomHitRate += hitRate;
+
+        std::cout << "Seed " << seed
+            << ": " << hitRate << "%\n";
+    }
+
+    double averageRandomHitRate =
+        totalRandomHitRate / numberOfSeeds;
+
+    // Calculate the LRU result once.
+    Cache lruCache;
+    lruCache.Initialize(&ram, ReplacementPolicy::LRU);
+
+    for (uint32_t address : addresses)
+    {
+        lruCache.Read(address);
+    }
+
+    double lruHitRate =
+        lruCache.GetStatistics().GetHitRate() * 100.0;
+
+    std::cout << "\n===== MULTI-SEED SUMMARY =====\n";
+    std::cout << "Random average hit rate: "
+        << averageRandomHitRate << "%\n";
+
+    std::cout << "LRU hit rate: "
+        << lruHitRate << "%\n";
+}
+
+void RunReplacementBenchmark()
+{
+    // Workload 1: Sequential access
+    std::vector<uint32_t> sequentialAddresses;
+
+    for (uint32_t i = 0; i < 800; i++)
+    {
+        sequentialAddresses.push_back(i * 4);
+    }
+
+    // Workload 2: Random access
+    std::vector<uint32_t> randomAddresses;
+
+    std::mt19937 generator(42);
+    std::uniform_int_distribution<uint32_t> distribution(
+        0, 2047
+    );
+
+    for (uint32_t i = 0; i < 800; i++)
+    {
+        uint32_t address =
+            0x1000 + distribution(generator) * 4;
+
+        randomAddresses.push_back(address);
+    }
+
+    // Workload 3: Conflict-heavy access
+    std::vector<uint32_t> conflictAddresses;
+
+    for (uint32_t i = 0; i < 100; i++)
+    {
+        conflictAddresses.push_back(0x0000);
+        conflictAddresses.push_back(0x1000);
+        conflictAddresses.push_back(0x0000);
+        conflictAddresses.push_back(0x2000);
+        conflictAddresses.push_back(0x0000);
+        conflictAddresses.push_back(0x3000);
+        conflictAddresses.push_back(0x0000);
+        conflictAddresses.push_back(0x4000);
+    }
+
+    // Compare both policies on identical workloads.
+    ComparePolicies("SEQUENTIAL ACCESS", sequentialAddresses);
+    ComparePolicies("RANDOM ACCESS", randomAddresses);
+    ComparePolicies("CONFLICT-HEAVY ACCESS", conflictAddresses);
+    CompareRandomSeeds(conflictAddresses);
+}
+
+
+
+int main()
+{
+    RunReplacementBenchmark();
+
+    system("PAUSE");
+    return 0;
+}
+
+
+/*int main() {
     MemorySystem memory;
 
     try
@@ -53,7 +215,7 @@ int main() {
     {
         std::cout << "Caught expected error: "
             << error.what() << std::endl;
-    }
+    }*/
 
     /*
     // Random write (initially fill memory)
@@ -138,11 +300,11 @@ int main() {
         memory.Read(0x3040);
         memory.Read(0x4040); // causes an eviction and a cache miss
     }
-    */
+    
 
     // memory.PrintMainMemory();
 
     system("PAUSE");
     return 0;
-}
+} */
 
