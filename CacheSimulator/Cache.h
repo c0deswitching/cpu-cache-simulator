@@ -47,12 +47,18 @@ struct CacheStatistics
 	}
 };
 
-
+enum class ReplacementPolicy
+{
+	Random,
+	LRU
+};
 
 class CacheSet {
 public:
 	CacheSet();
 	~CacheSet();
+
+	void SetPolicy(ReplacementPolicy policy);
 
 	CacheLine* Find(uint32_t tag);
 	CacheLine* Replace(uint32_t tag, uint8_t* sourceData);
@@ -61,11 +67,18 @@ public:
 private:
 	std::array<CacheLine, CACHE_WAYS> lines; // array of cache lines
 	RandomReplacement replacement;			 // random replacement algorithm
+	LRUReplacement lruReplacement;
+	ReplacementPolicy activePolicy = ReplacementPolicy::LRU;
 };
 
 class Cache {
 public:
-	void Initialize(MainMemory* memory);
+
+	void Initialize(
+		MainMemory* memory,
+		ReplacementPolicy policy = ReplacementPolicy::LRU
+	);
+
 	uint32_t Read(uint32_t address);
 	void Write(uint32_t address, uint32_t data);
 

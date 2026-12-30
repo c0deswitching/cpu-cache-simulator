@@ -1,4 +1,5 @@
 #include "catch_amalgamated.hpp"
+#include "ReplacementAlgorithms.h"
 #include "Cache.h"
 #include "MainMemory.h"
 #include <stdexcept>
@@ -181,3 +182,145 @@ TEST_CASE("Conflicting blocks cause cache misses", "[eviction]")
     // can hold only four distinct blocks.
     REQUIRE(stats.cacheHits < 5);
 }
+
+TEST_CASE("LRU evicts the least recently used block", "[lru]")
+{
+    MainMemory ram;
+    Cache cache;
+    cache.Initialize(&ram);
+
+    // Fill the four ways of set 0.
+    cache.Read(0x0000);
+    cache.Read(0x1000);
+    cache.Read(0x2000);
+    cache.Read(0x3000);
+
+    // Access the first block again.
+    // It should now be the most recently used.
+    cache.Read(0x0000);
+
+    // A fifth block forces an eviction.
+    cache.Read(0x4000);
+
+    cache.ResetStatistics();
+
+    // Block 0 should still be cached.
+    cache.Read(0x0000);
+
+    CacheStatistics stats = cache.GetStatistics();
+    REQUIRE(stats.cacheHits == 1);
+
+    // Block 0x1000 was least recently used.
+    // It should have been evicted.
+    cache.Read(0x1000);
+
+    stats = cache.GetStatistics();
+
+    REQUIRE(stats.cacheAccesses == 2);
+    REQUIRE(stats.cacheHits == 1);
+}
+
+TEST_CASE("LRU tracks access order correctly", "[lru]")
+{
+    LRUReplacement lru;
+    lru.SetWays(4);
+
+    // Initially, all ways have the same timestamp.
+    REQUIRE(lru.GetVictim() == 0);
+
+    // Access all four ways in order.
+    lru.RecordAccess(0);
+    lru.RecordAccess(1);
+    lru.RecordAccess(2);
+    lru.RecordAccess(3);
+
+    // Way 0 was accessed longest ago.
+    REQUIRE(lru.GetVictim() == 0);
+
+    // Access way 0 again, making it most recently used.
+    lru.RecordAccess(0);
+
+    // Way 1 is now the least recently used.
+    REQUIRE(lru.GetVictim() == 1);
+
+    // Access way 1 again.
+    lru.RecordAccess(1);
+
+    // Way 2 should now be the least recently used.
+    REQUIRE(lru.GetVictim() == 2);
+
+    // Access way 2 again.
+    lru.RecordAccess(2);
+
+    // Way 3 should now be the least recently used.
+    REQUIRE(lru.GetVictim() == 3);
+}
+
+TEST_CASE("LRU rejects invalid way indices", "[lru]")
+{
+    LRUReplacement lru;
+    lru.SetWays(4);
+
+    // Valid indices are 0, 1, 2, and 3.
+    REQUIRE_NOTHROW(lru.RecordAccess(3));
+
+    // Way 4 doesn't exist.
+    REQUIRE_THROWS_AS(
+        lru.RecordAccess(4),
+        std::out_of_range
+    );
+
+    // Way 255 is also invalid.
+    REQUIRE_THROWS_AS(
+        lru.RecordAccess(255),
+        std::out_of_range
+    );
+}
+
+TEST_CASE("Cache supports both replacement policies", "[policy]")
+{
+    MainMemory ram;
+
+    SECTION("Random replacement")
+    {
+        Cache cache;
+        cache.Initialize(&ram, ReplacementPolicy::Random);
+
+        cache.Read(0x0000);
+        cache.Read(0x1000);
+        cache.Read(0x2000);
+        cache.Read(0x3000);
+
+        CacheStatistics stats = cache.GetStatistics();
+
+        REQUIRE(stats.cacheAccesses == 4);
+        REQUIRE(stats.cacheHits == 0);
+
+        cache.Read(0x0000);
+
+        stats = cache.GetStatistics();
+        REQUIRE(stats.cacheHits == 1);
+    }
+
+    SECTION("LRU replacement")
+    {
+        Cache cache;
+        cache.Initialize(&ram, ReplacementPolicy::LRU);
+
+        cache.Read(0x0000);
+        cache.Read(0x1000);
+        cache.Read(0x2000);
+        cache.Read(0x3000);
+
+        CacheStatistics stats = cache.GetStatistics();
+
+        REQUIRE(stats.cacheAccesses == 4);
+        REQUIRE(stats.cacheHits == 0);
+
+        cache.Read(0x0000);
+
+        stats = cache.GetStatistics();
+        REQUIRE(stats.cacheHits == 1);
+    }
+}
+
